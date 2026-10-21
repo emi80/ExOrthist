@@ -13,6 +13,11 @@ alignmentnum: 1000
 realign_batch_size: 800
 realign_array_size: 0
 orthogroupnum: 500
+cluster_fast: true
+cluster_fast_cpus: 16
+cluster_fast_min_edges: 20000
+cluster_chunk_seconds: 1800
+cluster_array_size: 0
 evodists: "./test/evodists.txt"
 long_dist: "2,0.10,0.40,0.15"
 medium_dist: "2,0.30,0.60,0.20"

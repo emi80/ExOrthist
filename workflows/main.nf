@@ -56,6 +56,7 @@ workflow MAIN {
         params.cluster,
         params.orthopairs,
         params.orthogroupnum,
+        params.cluster_fast,
         nofile
     )
 

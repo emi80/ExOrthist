@@ -1,0 +1,21 @@
+# Apptainer equivalent of ./Dockerfile, for building without Docker. From this directory:
+#   apptainer build --fakeroot --ignore-fakeroot-command exorthist_rscript_fasteb-2.0.1.sif Apptainer.def
+Bootstrap: docker
+From: biocorecrg/exorthist_rscript:2.0.1
+
+%files
+    fast_eb.c /opt/fasteb-src/fast_eb.c
+    build_fasteb.sh /opt/fasteb-src/build_fasteb.sh
+
+%post
+    IGRAPH_R_VERSION=2.1.1
+    IGRAPH_R_SHA256=c4831c306e80c28b5851d8d4bc5b1827f04cea8b9d628e1b747d2783bc65d2d3
+    # bison and flex: needed by igraph's CMake build (file-format parsers, not used by fast_eb)
+    # (no _apt sandbox user: it cannot change ids in a rootless fakeroot build)
+    apt-get -o APT::Sandbox::User=root update -y && apt-get -o APT::Sandbox::User=root install -y bison flex && rm -rf /var/lib/apt/lists/*
+    cd /opt/fasteb-src
+    Rscript -e "stopifnot(as.character(packageVersion('igraph')) == '${IGRAPH_R_VERSION}')"
+    Rscript -e "download.file('https://cran.r-project.org/src/contrib/Archive/igraph/igraph_${IGRAPH_R_VERSION}.tar.gz', 'igraph.tar.gz', mode = 'wb')"
+    echo "${IGRAPH_R_SHA256}  igraph.tar.gz" | sha256sum -c -
+    bash build_fasteb.sh igraph.tar.gz fast_eb.c /usr/local/bin
+    rm igraph.tar.gz

@@ -1,6 +1,10 @@
 LOCAL_MODULES='../../../modules/local/exorthist'
 
 include { CLUSTER_EXS } from "${LOCAL_MODULES}/cluster_exons.nf"
+include { SPLIT_CLUSTER_INPUT } from "${LOCAL_MODULES}/split_cluster_input.nf"
+include { CLUSTER_EXS_CHUNK as CLUSTER_EXS_BIG } from "${LOCAL_MODULES}/cluster_exons_chunk.nf"
+include { CLUSTER_EXS_CHUNK as CLUSTER_EXS_SMALL } from "${LOCAL_MODULES}/cluster_exons_chunk.nf"
+include { ASSEMBLE_CLUSTER_PARTS } from "${LOCAL_MODULES}/assemble_cluster_parts.nf"
 include { FORMAT_EX_CLUSTERS_INPUT } from "${LOCAL_MODULES}/format_input.nf"
 include { FORMAT_EX_CLUSTERS_OUTPUT } from "${LOCAL_MODULES}/format_output.nf"
 include { RECLUSTER_EXS_BY_SPECIES_PAIR } from "${LOCAL_MODULES}/recluster_exs.nf"
@@ -14,6 +18,7 @@ workflow CLUSTER {
     clusterfile
     orthopairs
     orthogroupnum
+    cluster_fast
     nofile
 
     main:
@@ -29,9 +34,29 @@ workflow CLUSTER {
 
     // Split the file of exon pairs
     // Unclustered are the exons ending up in single-exon clusters
-    cluster_parts = FORMAT_EX_CLUSTERS_INPUT.out.cluster_parts.flatten()
-    CLUSTER_EXS(cluster_parts)
-    FORMAT_EX_CLUSTERS_OUTPUT(CLUSTER_EXS.out.ex_clusters.collect(), CLUSTER_EXS.out.unclustered_exs.collect())
+    if (cluster_fast) {
+        // Cluster chunks of whole gene orthogroups instead of whole parts: orthogroups expensive
+        // enough to run alone get many threads (exact multi-threaded edge betweenness), the rest
+        // run in small groups. Reassembled per part, the outputs are the same as CLUSTER_EXS's.
+        SPLIT_CLUSTER_INPUT(FORMAT_EX_CLUSTERS_INPUT.out.cluster_parts)
+        chunks = SPLIT_CLUSTER_INPUT.out.chunks.flatten().branch {
+            big: it.name.startsWith('big__')
+            small: true
+        }
+        CLUSTER_EXS_BIG(chunks.big)
+        CLUSTER_EXS_SMALL(chunks.small)
+        chunk_outputs = CLUSTER_EXS_BIG.out.ex_clusters.mix(CLUSTER_EXS_BIG.out.unclustered_exs,
+            CLUSTER_EXS_SMALL.out.ex_clusters, CLUSTER_EXS_SMALL.out.unclustered_exs)
+        ASSEMBLE_CLUSTER_PARTS(chunk_outputs.collect())
+        ex_clusters = ASSEMBLE_CLUSTER_PARTS.out.ex_clusters
+        unclustered_exs = ASSEMBLE_CLUSTER_PARTS.out.unclustered_exs
+    } else {
+        cluster_parts = FORMAT_EX_CLUSTERS_INPUT.out.cluster_parts.flatten()
+        CLUSTER_EXS(cluster_parts)
+        ex_clusters = CLUSTER_EXS.out.ex_clusters
+        unclustered_exs = CLUSTER_EXS.out.unclustered_exs
+    }
+    FORMAT_EX_CLUSTERS_OUTPUT(ex_clusters.collect(), unclustered_exs.collect())
 
     // Re-clustering of genes
     RECLUSTER_GENES_BY_SPECIES_PAIR(

@@ -189,6 +189,11 @@ GF000003	bosTau9	ENSBTAG00000003275
 
 **--alignmentnum:** number of alignments to submit within each chunk (default: 1000) [[see Algorithm, section B](#b-pairwise-alignments-and-feature-extraction)].  
 **--orthogroupnum:** number of gene orthogroups to process together during the exon clustering step (default: 500) [[see Algorithm, section D](#d-exon-clustering).  
+**--cluster_fast:** cluster exons in chunks of whole gene orthogroups, with an exact multi-threaded edge-betweenness for large exon graphs (default: true). The output is identical to clustering each part of **--orthogroupnum** gene orthogroups with igraph, which `false` restores [[see Algorithm, section D](#d-exon-clustering)].  
+**--cluster_fast_cpus:** threads for the gene orthogroups clustered alone (default: 16).  
+**--cluster_fast_min_edges:** exon graphs with at least this many edges use the multi-threaded edge-betweenness; smaller ones use igraph (default: 20000).  
+**--cluster_chunk_seconds:** estimated clustering time (seconds) above which a gene orthogroup is clustered alone; smaller ones are grouped up to this total (default: 1800).  
+**--cluster_array_size:** submit the clustering chunk tasks as job arrays of this many tasks, for grid executors such as SLURM (default: 0, no job arrays).  
 **--realign_batch_size:** number of exon realignment chunks of the same species pair processed by one task, with MAFFT run in-process (default: 800). The output is identical to the original one-task-per-chunk realignment, which `0` restores [[see Algorithm, section B](#b-pairwise-alignments-and-feature-extraction)].  
 **--realign_array_size:** submit the batched realignment tasks as job arrays of this many tasks, for grid executors such as SLURM (default: 0, no job arrays).  
 **--evodists:** a tsv file with evolutionary distance ranges (**short**, **medium**, **long**) for all pairs of species. Pairwise species combinations between all species of interest need to be specified. This information is used to adapt the stringency of the pairwise exon orthology call based on the evolutionary distance [[see Algorithm, section C](#c-scoring-and-best-matches-selection)]. Example:
@@ -426,6 +431,8 @@ with:
 <!-- The default value of X can be modified through the **--minmembership** argument [[see Inputs](#inputs)].  <span style="color:red"> This still needs to be implemented. </span> -->
 
 The number of gene orthogroups to be processed within a unique nextflow job can be specified by the **--orthogroupnum** argument [[see Inputs](#inputs)].  
+
+The cost of the edge-betweenness algorithm grows roughly with the square of the number of edges times the number of exons, so a few large gene orthogroups can dominate the run time. With **--cluster_fast** (default), each part is cut into chunks of whole gene orthogroups: those expected to take longer than **--cluster_chunk_seconds** are clustered alone with **--cluster_fast_cpus** threads, the others in groups, and the outputs are concatenated back per part. Graphs of at least **--cluster_fast_min_edges** edges are clustered by `fast_eb` (in the `exorthist_rscript_fasteb` container, see `docker/rscript_fasteb`): igraph's edge-betweenness algorithm with the same arithmetic, run on several threads and recomputing only the part of the graph an edge removal changes. Its result is identical to igraph's.  
 ExOrthist provides the possibility to subset the exon orthology files based on reclustering information. This step is performed when a file with gene orthologous pairs from all species pairwise combinations is provided with the **--orthopairs argument** [[see Inputs](#inputs)]. In that case, an extra _reclustering_ folder is saved to the output directory [[see Facultative outputs](#facultative-outputs)]
 
 #### Exon clusters statistics

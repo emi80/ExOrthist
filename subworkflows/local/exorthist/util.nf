@@ -31,6 +31,7 @@ pre-computed alignments             : ${params.prevaln}
 alignment number                    : ${params.alignmentnum}
 realign batch size (part files/task): ${params.realign_batch_size}
 orthogroup number                   : ${params.orthogroupnum}
+fast exon clustering                : ${params.cluster_fast}
 extraexons (e.g. from VastDB)       : ${params.extraexons}
 bona fide orthologous exon pairs    : ${params.bonafide_pairs}
 orthopairs                          : ${params.orthopairs}
