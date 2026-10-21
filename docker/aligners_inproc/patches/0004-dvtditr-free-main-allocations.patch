@@ -1,0 +1,15 @@
+--- a/core/dvtditr.c
++++ b/core/dvtditr.c
+@@ -1152,6 +1152,12 @@
+ 
+ 	if( spscoreout ) reporterr( "Unweighted sum-of-pairs score = %10.5f\n", sumofpairsscore( njob, res_g ) );
+ 
++	/* Free what main allocated, so dvtditr can run repeatedly in one process. */
++	free( segment ); segment = NULL;
++	FreeCharMtx( seq ); FreeCharMtx( name ); FreeCharMtx( res_g ); FreeCharMtx( bseq );
++	FreeCharMtx( nogap1seq );
++	free( seq_g ); /* rows were freed via seq_g_bk above: free the pointer array only */
++
+ 	SHOWVERSION;
+ 	return( 0 );
+ }

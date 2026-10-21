@@ -8,3 +8,4 @@ logs/*
 output*/*
 .nextflow*
 .nf-test*
+__pycache__/

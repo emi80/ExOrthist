@@ -1,0 +1,10 @@
+--- a/core/dvtditr.c
++++ b/core/dvtditr.c
+@@ -1144,6 +1144,7 @@
+ 
+ 	devide = 0; 
+ 	writePre( njob, name, nlen, res_g, 1 );
++	fclose( prep_g ); // initFiles() opened it; without this the alignment is only flushed by exit()
+ #if 0
+ 	writeData( stdout, njob, name, nlen, res_g, 1 );
+ #endif

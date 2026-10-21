@@ -1,0 +1,23 @@
+--- a/core/dndpre.c
++++ b/core/dndpre.c
+@@ -439,6 +439,8 @@
+ 			pthread_join( handle[i], NULL );
+ 		}
+ 		pthread_mutex_destroy( &mutex );
++		free( targ );
++		free( handle );
+ 	}
+ 	else
+ #endif
+@@ -515,6 +517,11 @@
+ 	}
+ #endif
+ 	if( skiptable ) FreeIntMtx( skiptable ); skiptable = NULL;
++	/* Free main's allocations and the constants() tables, as tbfast/dvtditr/disttbfast do,
++	   so dndpre can run repeatedly in one process. */
++	FreeCharMtx( seq ); FreeCharMtx( name ); FreeDoubleMtx( mtx );
++	FreeFloatVec( selfscore ); free( nlen );
++	freeconstants();
+ 	SHOWVERSION;
+ 	exit( 0 );
+ /*

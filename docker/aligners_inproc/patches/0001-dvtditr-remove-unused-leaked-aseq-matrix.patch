@@ -1,0 +1,19 @@
+--- a/core/dvtditr.c	2026-10-20 02:17:15.293071000 +0200
++++ b/core/dvtditr.c	2026-10-20 02:17:15.304794000 +0200
+@@ -420,7 +420,7 @@
+ {
+     int identity;
+ 	static int nlen[M];
+-	static char **name, **seq, **aseq, **bseq;
++	static char **name, **seq, **bseq;
+ 	static Segment *segment = NULL;
+ 	static int anchors[MAXSEG];
+ 	int i, j;
+@@ -555,7 +555,6 @@
+ 	name = AllocateCharMtx( njob, B+1 );
+ 	seq_g = AllocateCharMtx( njob, nlenmax*9+1 );
+ 	res_g = AllocateCharMtx( njob, nlenmax*9+1 );
+-	aseq = AllocateCharMtx( njob, nlenmax*9+1 );
+ 	bseq = AllocateCharMtx( njob, nlenmax*9+1 );
+ 	nogap1seq = AllocateCharMtx( 1, nlenmax*1+1 );
+ 	alloclen = nlenmax * 9;

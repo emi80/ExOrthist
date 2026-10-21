@@ -1,0 +1,22 @@
+# Apptainer equivalent of ./Dockerfile, for building without Docker. From this directory:
+#   apptainer build --fakeroot --ignore-fakeroot-command exorthist_aligners_inproc-2.0.0.sif Apptainer.def
+Bootstrap: docker
+From: biocorecrg/exorthist_aligners:2.0.0
+
+%files
+    patches /opt/mafft-inproc-src/patches
+    mafft_inproc.c /opt/mafft-inproc-src/mafft_inproc.c
+    build_inproc.sh /opt/mafft-inproc-src/build_inproc.sh
+
+%post
+    MAFFT_VERSION=7.429
+    MAFFT_SHA256=a939b153a5ebaa18a786ad0598ce11d177f4ccff698404a9f9686a38fc6ee67b
+    cd /opt/mafft-inproc-src
+    curl -k -L https://mafft.cbrc.jp/alignment/software/mafft-${MAFFT_VERSION}-with-extensions-src.tgz > mafft.tgz
+    echo "${MAFFT_SHA256}  mafft.tgz" | sha256sum -c -
+    tar --no-same-owner -zxf mafft.tgz && rm mafft.tgz
+    bash build_inproc.sh mafft-${MAFFT_VERSION}-with-extensions/core patches mafft_inproc.c /usr/local/lib/mafft-inproc
+    rm -rf mafft-${MAFFT_VERSION}-with-extensions
+
+%environment
+    export MAFFT_INPROC_DIR=/usr/local/lib/mafft-inproc

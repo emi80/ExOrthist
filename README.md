@@ -189,6 +189,8 @@ GF000003	bosTau9	ENSBTAG00000003275
 
 **--alignmentnum:** number of alignments to submit within each chunk (default: 1000) [[see Algorithm, section B](#b-pairwise-alignments-and-feature-extraction)].  
 **--orthogroupnum:** number of gene orthogroups to process together during the exon clustering step (default: 500) [[see Algorithm, section D](#d-exon-clustering).  
+**--realign_batch_size:** number of exon realignment chunks of the same species pair processed by one task, with MAFFT run in-process (default: 800). The output is identical to the original one-task-per-chunk realignment, which `0` restores [[see Algorithm, section B](#b-pairwise-alignments-and-feature-extraction)].  
+**--realign_array_size:** submit the batched realignment tasks as job arrays of this many tasks, for grid executors such as SLURM (default: 0, no job arrays).  
 **--evodists:** a tsv file with evolutionary distance ranges (**short**, **medium**, **long**) for all pairs of species. Pairwise species combinations between all species of interest need to be specified. This information is used to adapt the stringency of the pairwise exon orthology call based on the evolutionary distance [[see Algorithm, section C](#c-scoring-and-best-matches-selection)]. Example:
 
 ```
@@ -369,6 +371,8 @@ It first generates Intron Position Aware (IPA) pairwise protein alignments betwe
   - if % protein similarity >= 80 and % protein imilarity < 90: width = 2
 
   If a target intron is not found within the searching window, conservation of the query intron is set to zero; If a match is found and the phases of the two introns are equal, intron conservation is rated 10; if the phases of the two introns are different, intron conservation is rated -10. In case the two phases are not perfectly aligned, the number of positions by which they are separated in the alignment is subtracted to the intron conservation (i.e. the maximum intron conservation is equal to 10). The intron conservation is later translated to a score used to evaluate pairwise exon homologous relationships [[see Algorithm, section C](#c-scoring-and-best-matches-selection)].
+
+The realignments are run in batches of **--realign_batch_size** chunks of the same species pair. Each batch loads the two species' proteins once, aligns each distinct exon pair once, and runs MAFFT 7.429 (`mafft --auto`, as in the original realignment script) as an in-process library from the `exorthist_aligners_inproc` container (see `docker/aligners_inproc`), rather than as new processes for every exon pair. The results are identical to running `B3_realign_EX_pairs.pl` once per chunk.
 
 ExOrthist performs the alignments and the realignments in a parallelized way, to later join all the best isoform-wise matches for a given species pair. If the output of a previous ExOrthist run is provided with the **--prevaln** flag, the alignment and realignment steps are skipped for all the query and target isoforms which have already been aligned [[see Facultative inputs](#facultative-inputs)]. Pre-computed alignments between some common model organisms can also be downloaded from [here](#facultative-inputs).
 

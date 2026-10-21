@@ -1,0 +1,27 @@
+--- a/core/mltaln9.c
++++ b/core/mltaln9.c
+@@ -11221,6 +11221,14 @@
+ 	double cumscore;
+ 	static double threshold;
+ 
++	if( seq == NULL ) /* cleanup call: release the static buffer */
++	{
++		if( stra ) FreeDoubleVec( stra );
++		stra = NULL;
++		alloclen = 0;
++		return( 0 );
++	}
++
+ 	len = strlen( seq[0] );
+ 	if( alloclen < len )
+ 	{
+--- a/core/dvtditr.c
++++ b/core/dvtditr.c
+@@ -1157,6 +1157,7 @@
+ 	FreeCharMtx( seq ); FreeCharMtx( name ); FreeCharMtx( res_g ); FreeCharMtx( bseq );
+ 	FreeCharMtx( nogap1seq );
+ 	free( seq_g ); /* rows were freed via seq_g_bk above: free the pointer array only */
++	searchAnchors( 0, NULL, NULL ); /* release searchAnchors' static buffer */
+ 
+ 	SHOWVERSION;
+ 	return( 0 );

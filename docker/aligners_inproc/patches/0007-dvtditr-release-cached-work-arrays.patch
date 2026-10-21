@@ -1,0 +1,19 @@
+--- a/core/dvtditr.c
++++ b/core/dvtditr.c
+@@ -1158,6 +1158,16 @@
+ 	FreeCharMtx( nogap1seq );
+ 	free( seq_g ); /* rows were freed via seq_g_bk above: free the pointer array only */
+ 	searchAnchors( 0, NULL, NULL ); /* release searchAnchors' static buffer */
++	/* Release the per-function work arrays cached in statics, using MAFFT's own
++	   NULL-argument cleanup modes (the same calls as freelocalarrays() in tditeration.c,
++	   which the single-threaded path never reaches). They cascade to alignableReagion,
++	   G__align11, partA__align and part_imp_match_init_strict. */
++	Falign( NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, NULL );
++	Falign_localhom( NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, NULL, NULL,NULL, 0, NULL );
++	/* ...and the traceback matrix shared by the aligners (as freelocalarrays() does) */
++	if( commonIP ) FreeIntMtx( commonIP );
++	commonIP = NULL;
++	commonAlloc1 = commonAlloc2 = 0;
+ 
+ 	SHOWVERSION;
+ 	return( 0 );

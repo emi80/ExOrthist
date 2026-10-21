@@ -34,6 +34,7 @@ workflow MAIN {
         params.medium_dist,
         params.short_dist,
         params.alignmentnum,
+        params.realign_batch_size,
         params.prevaln,
         nofile
     )
