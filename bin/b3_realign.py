@@ -34,6 +34,8 @@ HEADER = ("CID\tProt_query\tExon_number_query\tAA_pos_exon_query\tChr_query\t"
 
 INPROC_DIR = os.environ.get("MAFFT_INPROC_DIR", "/usr/local/lib/mafft-inproc")
 INPROC_UNSUPPORTED = 400
+M_TRIM_THRESHOLD = -1                   # glibc mallopt parameter
+TRIM_THRESHOLD = 1 << 30
 
 _inproc = {}
 
@@ -224,6 +226,11 @@ def inproc_init(libdir, tmproot, mafft_threads):
     rc = lib.mafft_inproc_init(libdir.encode())
     if rc != 0:
         raise RuntimeError("mafft_inproc_init: %s" % lib.mafft_inproc_error().decode())
+    # Keep freed heap memory instead of returning it to the kernel after every alignment:
+    # MAFFT allocates and frees its matrices per call, and the init above pins glibc's mmap
+    # threshold, which also pins the trim threshold at 128 kB. Re-growing the heap each call
+    # cost ~18% of the run time on long proteins (page faults); the results are unchanged.
+    ctypes.CDLL(None).mallopt(M_TRIM_THRESHOLD, TRIM_THRESHOLD)
     _inproc["lib"] = lib
     _inproc["dir"] = tempfile.mkdtemp(dir=tmproot, prefix="b3inproc.")
     _inproc["threads"] = str(mafft_threads)
