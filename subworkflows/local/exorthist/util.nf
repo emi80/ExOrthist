@@ -29,6 +29,7 @@ medium distance parameters          : ${params.medium_dist}
 short distance parameters           : ${params.short_dist}
 pre-computed alignments             : ${params.prevaln}
 alignment number                    : ${params.alignmentnum}
+parse batch size (part files/task)  : ${params.parse_batch_size}
 realign batch size (part files/task): ${params.realign_batch_size}
 orthogroup number                   : ${params.orthogroupnum}
 fast exon clustering                : ${params.cluster_fast}

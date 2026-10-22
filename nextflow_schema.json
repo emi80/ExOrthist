@@ -151,6 +151,18 @@
           "default": 0,
           "minimum": 0
         },
+        "parse_batch_size": {
+          "type": "integer",
+          "description": "Cluster parts of one species pair aligned per task, with MAFFT in-process (0: one task per part with the original B1_parse_IPA_prot_aln.pl)",
+          "default": 100,
+          "minimum": 0
+        },
+        "parse_array_size": {
+          "type": "integer",
+          "description": "Submit the batched protein alignment tasks as job arrays of this many tasks (grid executors such as slurm only; 0: no arrays)",
+          "default": 0,
+          "minimum": 0
+        },
         "realign_batch_size": {
           "type": "integer",
           "description": "Part files of one species pair realigned per task, with MAFFT in-process (0: one task per part file with the original B3_realign_EX_pairs.pl)",
