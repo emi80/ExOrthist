@@ -35,6 +35,17 @@ WINDOW = 10
 ALENGTH = 140
 
 _NUM_RE = re.compile(r"\s*([+-]?(?:\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?))")
+_INT_RE = re.compile(r"[+-]?\d+")
+_SPLIT_RE = {}
+_WS_RE = re.compile(r"\s")
+_WORD_RE = re.compile(r"\w+")
+_CHUNK_RE = re.compile(r".{1,%d}" % ALENGTH)
+_SHARED_RE = re.compile(r"(.)\1")
+# single characters, for the per-character /[a-zA-Z]/, /[A-Z]/, /\d/ and /\s/ tests in hot loops
+LETTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+UPPER = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+DIGITS = frozenset("0123456789")
+SPACES = frozenset(" \t\n\r\f\v")
 
 
 # ---------------------------------------------------------------- Perl semantics
@@ -47,11 +58,13 @@ def num(v):
         return 0
     if isinstance(v, (int, float)):
         return v
+    if v.isdigit() and v.isascii():
+        return int(v)
     m = _NUM_RE.match(v)
     if not m:
         return 0
     s = m.group(1)
-    if re.fullmatch(r"[+-]?\d+", s):
+    if _INT_RE.fullmatch(s):
         return int(s)
     return float(s)
 
@@ -112,7 +125,10 @@ def psplit(pattern, text):
     """
     if text is None:
         return []
-    fields = re.split(pattern, text)
+    rx = _SPLIT_RE.get(pattern)
+    if rx is None:
+        rx = _SPLIT_RE[pattern] = re.compile(pattern)
+    fields = rx.split(text)
     while fields and fields[-1] == "":
         fields.pop()
     return fields
@@ -182,7 +198,7 @@ def b0_int_align(exint_text, gde_text, root):
         gene, sq = m.group(1), m.group(2)
         text = text[:m.start()] + m.group(3) + text[m.end():]
         lst.append(gene)
-        sq = re.sub(r"\s", "", sq).upper()
+        sq = _WS_RE.sub("", sq).upper()
         seq[gene] = sq
         S[gene] = list(sq)
         ip = {}
@@ -199,69 +215,72 @@ def b0_int_align(exint_text, gde_text, root):
         for j in range(i + 1, len(lst)):
             g1, g2 = lst[i], lst[j]
             a, b = S[g1], S[g2]
-            chars = []
-            for pos in range(length):
-                x, y = get(a, pos), get(b, pos)
-                if x is not None and y is not None and x.isascii() and x.isalpha() and y.isascii() and y.isalpha():
-                    chars.append("1" if x == y else "0")
-                else:
-                    chars.append(" ")
+            n = min(length, len(a), len(b))
+            chars = [("1" if a[p] == b[p] else "0") if (a[p] in LETTERS and b[p] in LETTERS) else " "
+                     for p in range(n)]
+            chars.extend(" " * (length - n))
             mstr[g1 + ":" + g2] = mstr[g2 + ":" + g1] = "".join(chars)
         for j in range(len(lst)):
             if i == j:
                 continue
             g1, g2 = lst[i], lst[j]
             mm = mstr.get(g1 + ":" + g2, "")
-            ns = [k for k, ch in enumerate(mm) if not ch.isspace()]
+            ns = [k for k, ch in enumerate(mm) if ch != " "]       # mm holds only "1", "0", " "
             ones = [0]
             for k in ns:
                 ones.append(ones[-1] + (mm[k] == "1"))
+            pw = pairwise.setdefault(g1 + ":" + g2, {})
+            nns = len(ns)
             for pos in range(WINDOW, length - WINDOW):
                 if pos > len(mm):
                     continue
                 k = bisect.bisect_left(ns, pos)
-                if k < WINDOW or len(ns) - k < WINDOW:
+                if k < WINDOW or nns - k < WINDOW:
                     continue
                 up = ones[k] - ones[k - WINDOW]
                 down = ones[k + WINDOW] - ones[k]
-                pairwise[(g1 + ":" + g2, pos)] = pairwise[(g2 + ":" + g1, pos)] = min(up, down)
+                pw[pos] = up if up < down else down
+            pairwise[g2 + ":" + g1] = pw
 
     cons = []
     for i in list(range(0, WINDOW + 1)) + list(range(length - WINDOW, length + 1)):
         put(cons, i, " ")
     tally = []
+    pws = [pairwise.get(lst[i] + ":" + lst[j], {}) for i in range(len(lst)) for j in range(i + 1, len(lst))]
     for pos in range(WINDOW, length - WINDOW):
         mn = 50
-        for i in range(len(lst)):
-            for j in range(i + 1, len(lst)):
-                v = pairwise.get((lst[i] + ":" + lst[j], pos))
-                mn = mn if num(mn) < num(v) else v          # sub min
-        put(cons, pos, CODE[num(mn)] if num(mn) < len(CODE) else None)
-        idx = num(mn)
+        for pw in pws:
+            v = pw.get(pos)
+            mn = mn if (mn or 0) < (v or 0) else v          # sub min (undef is 0)
+        idx = mn or 0
+        put(cons, pos, CODE[idx] if idx < len(CODE) else None)
         put(tally, idx, (get(tally, idx) or 0) + 1)
 
     out.append("INTRON_CODES: ")
     ind = {g: 0 for g in seq}
+    genes = list(seq)
     for i in range(length):
-        for g in seq:
-            ch = get(S[g], i)
-            ind[g] += 1 if (ch is not None and re.search(r"[a-zA-Z]", ch)) else 0
         there = 0
-        for g in seq:
-            there += 1 if s(intpos[g].get(ind[g])) != "" else 0
+        for g in genes:
+            Sg = S[g]
+            if i < len(Sg) and Sg[i] in LETTERS:      # still one character: only earlier positions were annotated
+                ind[g] += 1
+            ph = intpos[g].get(ind[g])
+            if ph is not None and ph != "":
+                there += 1
         if there:
             shared = ""
             intcode = 0
             for gi, g in enumerate(lst):
                 ph = intpos[g].get(ind[g])
-                if ph is not None and re.search(r"\d", ph):
+                if ph is not None and ph in DIGITS:
                     intcode += 2 ** gi
                 code = PHASE_CODE.get(s(ph), "")
                 put(S[g], i, s(get(S[g], i)) + " " + code + " ")
                 shared += code
                 intpos[g][ind[g]] = ""
             while True:
-                shared2 = re.sub(r"(.)\1", r"\1", shared, count=1)
+                shared2 = _SHARED_RE.sub(r"\1", shared, count=1)
                 if shared2 == shared:
                     break
                 shared = shared2
@@ -284,13 +303,13 @@ def b0_int_align(exint_text, gde_text, root):
         for g in lst:
             spec = g[:6]
             amp.last = spec                                  # ($spec) = $gene =~ /(.{0,6})/
-            m = re.match(r".{1,%d}" % ALENGTH, seq[g])
+            m = _CHUNK_RE.match(seq[g])
             if m:
                 amp.last = m.group(0)
                 seq[g] = seq[g][m.end():]
             out.append(spec + "\t" + amp.last + "\t" + spec + "\n")
         out.append("\n")
-        m = re.match(r".{1,%d}" % ALENGTH, cons_s)
+        m = _CHUNK_RE.match(cons_s)
         if m:
             amp.last = m.group(0)
             cons_s = cons_s[m.end():]
@@ -618,7 +637,7 @@ class B1Part:
                     inn2 = ln
             elif ">" in ln:
                 c = -1
-            elif re.search(r"\w+", ln):
+            elif _WORD_RE.search(ln):
                 w1 = psplit(r"\t", ln)
                 if len(w1) == 3:
                     c += 1
@@ -643,24 +662,27 @@ class B1Part:
     # ---- I) proteins
     def score_proteins(self, seq1, seq2):
         sc = self.P.sc
-        a = list(s(seq1))
-        b = list(s(seq2))
+        a = seq1 if seq1 is not None else ""
+        b = seq2 if seq2 is not None else ""
+        lb = len(b)
         ng = -1
         id_score = sim_score = e_score = 0
         m1 = m2 = 0
         g = e = 0
-        l1 = len(s(seq1).replace("-", ""))
-        l2 = len(s(seq2).replace("-", ""))
+        l1 = len(a.replace("-", ""))
+        l2 = len(b.replace("-", ""))
         for i in range(len(a)):
-            x, y = a[i], s(get(b, i))
-            v = sc.get(x + y)
-            if true(v):
+            x = a[i]
+            y = b[i] if i < lb else ""
+            xy = x + y
+            v = sc.get(xy)
+            if v:
                 e_score += v
             if x == y:
                 id_score += 1
                 sim_score += 1
                 ng = 0
-            elif SIM.get(x + y):
+            elif xy in SIM:
                 sim_score += 1
                 ng = 0
             elif y == "-" or x == "-":
@@ -671,10 +693,10 @@ class B1Part:
                     e += 1
                     ng = 1
             v = sc.get(x + x)
-            if true(v):
+            if v:
                 m1 += v
             v = sc.get(y + y)
-            if true(v):
+            if v:
                 m2 += v
         if l1 > 0 and l2 > 0:
             sim1 = f2((sim_score / l1) * 100)
@@ -684,8 +706,8 @@ class B1Part:
             gs1 = 0 if m1 == 0 else (e_score + (g * -4) + (e * -1)) / m1
             gs2 = 0 if m2 == 0 else (e_score + (g * -4) + (e * -1)) / m2
             gs1, gs2 = f2(gs1), f2(gs2)
-            idt = id1 if num(id1) < num(id2) else id2
-            glt = gs1 if num(gs1) < num(gs2) else gs2
+            idt = id1 if float(id1) < float(id2) else id2
+            glt = gs1 if float(gs1) < float(gs2) else gs2
             return sim1, sim2, idt, glt
         return "", None, None, None          # the false value of `$l1>0 && $l2>0`
 
@@ -696,24 +718,22 @@ class B1Part:
         nseq1 = list(s1)
         naln = list(aln.replace("_", " "))
         nseq2 = list(s2)
-        seq1, seq2, alnv = [], [], []
+        ln2, lnaln = len(nseq2), len(naln)
+        seq1, seq2, aln = [], [], []
         for n in range(len(nseq1)):
-            a, b, c = nseq1[n], get(nseq2, n), get(naln, n)
-            if c is None:
-                put(naln, n, " ")
-                seq1.append(a); seq2.append(b); alnv.append(" ")
-            elif (re.search(r"\s+", a) and b is not None and re.search(r"\s+", b) and re.search(r"\s+", c)):
+            a = nseq1[n]
+            b = nseq2[n] if n < ln2 else None
+            if n >= lnaln:                          # !defined $naln[$n]
+                seq1.append(a); seq2.append(b); aln.append(" ")
+            elif a in SPACES and b is not None and b in SPACES and naln[n] in SPACES:
                 pass
             else:
-                seq1.append(a); seq2.append(b); alnv.append(c)
-        aln = alnv
-        st = {"idin": None, "paa1": None, "paa2": None, "apos": 0, "gp": 0, "dev": 0}
-
-        def isdig(x):
-            return x is not None and re.search(r"\d", x) is not None
-
-        def isup(x):
-            return x is not None and re.search(r"[A-Z]", x) is not None
+                seq1.append(a); seq2.append(b); aln.append(naln[n])
+        both = true(n1) and true(n2)
+        # state that Perl keeps in subroutine-level variables, across positions and both directions
+        idin = paa1 = paa2 = None
+        apos = gp = dev = 0
+        nlen = len(seq1)
 
         def mark(i):
             if get(aln, i) is None:
@@ -724,56 +744,59 @@ class B1Part:
                 A, B, na, nb, spa, spb, ident = seq1, seq2, n1, n2, sp1, sp2, True
             else:
                 A, B, na, nb, spa, spb, ident = seq2, seq1, n2, n1, sp2, sp1, False
+            sna, snb, sspa, sspb = s(na), s(nb), s(spa), s(spb)
+            lenB = len(B)
             i1 = i2 = 0
-            st["dev"] = 0
-            st["gp"] = 0
+            dev = 0
+            gp = 0
             insc, indev = {}, {}
             for n in range(len(A)):
-                if isdig(get(A, n)):
+                an, bn = A[n], B[n]
+                adig = an in DIGITS
+                if adig:
                     i1 += 1
-                    st["dev"] = 0
-                if isdig(get(B, n)):
+                    dev = 0
+                if bn is not None and bn in DIGITS:
                     i2 += 1
-                if not isdig(get(A, n)):
+                if not adig:
                     continue
-                if isdig(get(B, n)):
-                    st["dev"] = 1
+                if bn is not None and bn in DIGITS:
+                    dev = 1
                     m1, m2 = n - 1, n + 1
-                    st["paa1"] = iaa.get(s(na) + "\tintron_" + str(i1))
-                    st["paa2"] = iaa.get(s(nb) + "\tintron_" + str(i2))
-                    if true(st["paa1"]) and true(st["paa2"]):
-                        sc = 10 if num(get(A, n)) == num(get(B, n)) else -10
-                        if true(n1) and true(n2):
+                    paa1 = iaa.get(sna + "\tintron_" + str(i1))
+                    paa2 = iaa.get(snb + "\tintron_" + str(i2))
+                    if true(paa1) and true(paa2):
+                        sc = 10 if int(an) == int(bn) else -10
+                        if both:
                             mark(m1); mark(m2)
                             out.append("%s\t%s\tintron_%d\t%s\t%s\t%s\tintron_%d\t%s\t%s\t0\t%s,%s\t%d\t%s\t%s\n" % (
-                                el, s(na), i1, s(st["paa1"]), s(get(A, n)), s(nb), i2, s(st["paa2"]), s(get(B, n)),
-                                s(get(aln, m1)), s(get(aln, m2)), sc, s(spa), s(spb)))
+                                el, sna, i1, s(paa1), an, snb, i2, s(paa2), bn,
+                                s(get(aln, m1)), s(get(aln, m2)), sc, sspa, sspb))
                 else:
                     pa1 = n - 12
                     if pa1 < 0:
                         pa1 = 0
                     pa2 = n + 12
-                    if pa2 > len(seq1):
-                        pa2 = len(seq1) - 1
+                    if pa2 > nlen:
+                        pa2 = nlen - 1
                     np_ = 0
                     simfr = 0
                     ngp = 0
                     win = 10
-                    f = pa1
-                    while f < pa2:
-                        x, y = get(seq1, f), get(seq2, f)
-                        if isup(x) and isup(y):
+                    for f in range(pa1, pa2):
+                        x, y = seq1[f], seq2[f]
+                        if y is None:
+                            y = ""
+                        if x in UPPER and y in UPPER:
                             np_ += 1
                             if ident:
-                                if SIM.get(s(x) + s(y)) or s(x) == s(y):
+                                if x + y in SIM or x == y:
                                     simfr += 1
-                            else:
-                                if SIM.get(s(x) + s(y)):
-                                    simfr += SIM[s(x) + s(y)]
-                        if s(x) == "-" or s(y) == "-":
+                            elif x + y in SIM:
+                                simfr += SIM[x + y]
+                        if x == "-" or y == "-":
                             ngp += 1
                             np_ += 1
-                        f += 1
                     if np_ > 0:
                         tsimfr = (simfr / np_) * 100
                         if tsimfr < 30 or ngp >= (np_ * 0.3):
@@ -791,32 +814,30 @@ class B1Part:
                     win = win + int(ngp / 2)
                     j = -win
                     r = i2
-                    st["apos"] = 0
-                    st["gp"] = 0
+                    apos = 0
+                    gp = 0
                     gp_right = 0
-                    t = n + j
-                    while t <= n + win:
-                        if t <= len(B) - 1:
-                            bt = get(B, t)
-                            if s(bt) == "-":
-                                st["gp"] += 1
-                                st["apos"] += 1
+                    for t in range(n + j, n + win + 1):
+                        if t <= lenB - 1:
+                            bt = B[t] if t >= -lenB else None     # Perl: negative indices count from the end
+                            if bt == "-":
+                                gp += 1
+                                apos += 1
                                 if t > n:
                                     gp_right += 1
-                            if isup(bt):
-                                st["apos"] += 1
-                            if isdig(bt):
-                                st["dev"] = 1
+                            elif bt is not None and bt in UPPER:
+                                apos += 1
+                            elif bt is not None and bt in DIGITS:
+                                dev = 1
                                 if j > 0:
                                     r += 1
                                 m1, m2, m3 = t - 1, t + 1, j - 1
-                                idin = el + "\t" + s(na) + "\tintron_" + str(i1)
-                                st["idin"] = idin
-                                st["paa1"] = iaa.get(s(na) + "\tintron_" + str(i1))
-                                st["paa2"] = iaa.get(s(nb) + "\tintron_" + str(r))
-                                if true(st["paa1"]) and true(st["paa2"]):
+                                idin = el + "\t" + sna + "\tintron_" + str(i1)
+                                paa1 = iaa.get(sna + "\tintron_" + str(i1))
+                                paa2 = iaa.get(snb + "\tintron_" + str(r))
+                                if true(paa1) and true(paa2):
                                     if m3 > 0:
-                                        sc = 10 if s(get(A, n)) == s(bt) else -10
+                                        sc = 10 if an == bt else -10
                                         sc = sc - abs(m3)
                                         sc = sc + gp_right
                                         if ident and sc == 0:
@@ -824,73 +845,75 @@ class B1Part:
                                         dv = "+" + str(m3)
                                     else:
                                         w = m3 + 2
-                                        sc = 10 if s(get(A, n)) == s(bt) else -10
+                                        sc = 10 if an == bt else -10
                                         sc = sc - abs(w)
                                         gp_left = 0
                                         for sub in range(t, n + 1):
-                                            if s(get(B, sub)) == "-":
+                                            if get(B, sub) == "-":
                                                 gp_left += 1
                                         sc = sc + gp_left
                                         if ident and sc == 0:
                                             sc = -1
                                         dv = str(w)
                                     if idin not in insc or sc > indev[idin]:
-                                        if true(n1) and true(n2):
+                                        if both:
                                             mark(m1); mark(m2)
-                                            insc[idin] = "\t".join([el, s(na), "intron_" + str(i1), s(st["paa1"]), s(get(A, n)), s(nb),
-                                                                    "intron_" + str(r), s(st["paa2"]), s(bt), dv,
-                                                                    s(get(aln, m1)) + "," + s(get(aln, m2)), str(sc), s(spa), s(spb)])
+                                            insc[idin] = "\t".join([el, sna, "intron_" + str(i1), s(paa1), an, snb,
+                                                                    "intron_" + str(r), s(paa2), bt, dv,
+                                                                    s(get(aln, m1)) + "," + s(get(aln, m2)), str(sc), sspa, sspb])
                                             indev[idin] = sc
                         j += 1
-                        t += 1
-                    if st["dev"] and true(insc.get(st["idin"])):
-                        out.append(insc[st["idin"]] + "\n")
-                if st["dev"] == 0 or not true(st["paa2"]):
-                    st["paa1"] = iaa.get(s(na) + "\tintron_" + str(i1))
-                    if true(n1) and true(n2):
-                        if st["gp"] >= int(st["apos"] * 0.6):
+                    if dev and true(insc.get(idin)):
+                        out.append(insc[idin] + "\n")
+                if dev == 0 or not true(paa2):
+                    paa1 = iaa.get(sna + "\tintron_" + str(i1))
+                    if both:
+                        if gp >= int(apos * 0.6):
                             out.append("%s\t%s\tintron_%d\t%s\t%s\t%s\tNO_ALN\tNA\tNA\tNA\tNA\tNA\t%s\t%s\n" % (
-                                el, s(na), i1, s(st["paa1"]), s(get(A, n)), s(nb), s(spa), s(spb)))
+                                el, sna, i1, s(paa1), an, snb, sspa, sspb))
                         else:
                             out.append("%s\t%s\tintron_%d\t%s\t%s\t%s\tNO_INTRON\tNA\tNA\tNA\tNA\t0\t%s\t%s\n" % (
-                                el, s(na), i1, s(st["paa1"]), s(get(A, n)), s(nb), s(spa), s(spb)))
+                                el, sna, i1, s(paa1), an, snb, sspa, sspb))
 
     # ---- III) exons
     def score_exons(self, seq1, seq2, n1, n2, el, pp1, pp2):
         self.tmp["pos"] = pp1 + "\n" + pp2 + "\n"
         sp1, sp2 = self.spid.get(s(n1)), self.spid.get(s(n2))
-        a, b = list(seq1), list(seq2)
+        a, b = seq1, seq2
+        lb = len(b)
         res1 = res2 = 0
         s12, s21 = {}, {}
         sim1, sim2, id1, id2 = {}, {}, {}, {}
         for i in range(len(a)):
-            x, y = a[i], get(b, i)
-            if s(y) != "-":
+            x = a[i]
+            y = b[i] if i < lb else ""
+            if y != "-":
                 res2 += 1
             if x != "-":
                 res1 += 1
-            if not true(s12.get(res1)):
+            if not s12.get(res1):
                 s12[res1] = res2
-            if not true(s21.get(res2)):
+            if not s21.get(res2):
                 s21[res2] = res1
-            v = SIM.get(x + s(y))
+            v = SIM.get(x + y)
             if v:
                 sim1[res1] = v
                 sim2[res2] = v
-            if x == s(y):
+            if x == y:
                 sim1[res1] = 1; sim2[res2] = 1; id1[res1] = 1; id2[res2] = 1
-            if re.search(r"[A-Z]", x) and s(y) == "-":
+            if y == "-" and x in UPPER:
                 sim1[res1] = "gap"; id1[res1] = "gap"
-            if x == "-" and y is not None and re.search(r"[A-Z]", y):
+            if x == "-" and y in UPPER:
                 sim2[res2] = "gap"; id2[res2] = "gap"
         if res1 == 0 or res2 == 0:
             return
+        sn1, sn2 = s(n1), s(n2)
         for ln in lines_of(pp1 + "\n" + pp2 + "\n"):
             line = psplit(r"\s+", ln)
-            l0 = s(get(line, 0))
-            if l0 == s(n1):
+            l0 = line[0] if line else ""
+            if l0 == sn1:
                 self.exon_block(ln, line, n2, s12, sim1, id1, el, sp1, sp2)
-            elif l0 == s(n2):
+            elif l0 == sn2:
                 self.exon_block(ln, line, n1, s21, sim2, id2, el, sp2, sp1)
 
     def exon_block(self, ln, line, other, res_map, sims, ids, el, spa, spb):
@@ -904,20 +927,22 @@ class B1Part:
         sim_score = id_score = ng = 0
         rs2 = ""
         r = num(l0)
-        while r <= num(l1):
-            if not true(res_map.get(r)):
+        last = num(l1)
+        while r <= last:                      # map values are ints (falsy when 0), 1 or "gap"
+            m = res_map.get(r)
+            if not m:
                 size -= 1
             v = sims.get(r)
-            if true(v):
+            if v:
                 if v != "gap":
                     sim_score += 1
                 else:
                     ng += 1
             v = ids.get(r)
-            if true(v) and v != "gap":
+            if v and v != "gap":
                 id_score += 1
-            if true(res_map.get(r)):
-                rs2 = res_map[r]
+            if m:
+                rs2 = m
             r += 1
         rs1 = res_map.get(num(l0)) if (l0 is not None and re.fullmatch(r"\d+", l0)) else None
         if size != 0:
