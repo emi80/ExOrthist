@@ -58,6 +58,7 @@ workflow MAIN {
         params.orthopairs,
         params.orthogroupnum,
         params.cluster_fast,
+        params.exon_reclustering,
         nofile
     )
 

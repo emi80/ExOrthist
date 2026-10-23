@@ -20,6 +20,9 @@ process FILTER_AND_SELECT_BEST_EX_MATCHES_BY_TARGETGENE {
     def (species1, species2) = comp_id.split("-")
     def dist_range_par
 
+    // --exon_reclustering: the version that keeps each match's GlobalScore (read by D1-v1)
+    def c2 = params.exon_reclustering ? 'C2_filter_and_select_best_EX_matches_by_targetgene-N1.pl' : 'C2_filter_and_select_best_EX_matches_by_targetgene.pl'
+
     switch(dist_range) {
         case "long":
             dist_range_par = long_dist.split(",")
@@ -33,7 +36,7 @@ process FILTER_AND_SELECT_BEST_EX_MATCHES_BY_TARGETGENE {
     }
 
     """
-    C2_filter_and_select_best_EX_matches_by_targetgene.pl \
+    ${c2} \
         -b ${all_scores} \
         -sps ${species1},${species2} \
         -int ${dist_range_par[0]} \

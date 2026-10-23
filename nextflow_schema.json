@@ -145,6 +145,17 @@
           "default": 1800,
           "minimum": 0
         },
+        "exon_reclustering": {
+          "type": "boolean",
+          "description": "Use the Irimia lab's method: C2-N1/C5-v1 keep each match's GlobalScore, D1-v1 keeps non-reciprocal hits only at GlobalScore >= 0.8, D2-v2 reclusters exon orthogroups with low membership scores, D3-v1 also writes EX_reclustered.tab (default false: upstream ExOrthist)",
+          "default": false
+        },
+        "recluster_membership_cutoff": {
+          "type": "number",
+          "description": "Exon orthogroups with any exon at or below this membership score are reclustered (exon_reclustering)",
+          "default": 0.15,
+          "minimum": 0
+        },
         "cluster_array_size": {
           "type": "integer",
           "description": "Submit the clustering chunk tasks as job arrays of this many tasks (grid executors such as slurm only; 0: no arrays)",

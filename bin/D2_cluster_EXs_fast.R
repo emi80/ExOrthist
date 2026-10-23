@@ -1,18 +1,19 @@
 #!/usr/bin/env Rscript
-# D2_cluster_EXs_fast.R <input_orthopairs> <output_orthogroup> <output_unclustered_exons>
+# D2_cluster_EXs_fast.R <arguments of the D2 script>
 #
-# Runs D2_cluster_EXs.R unchanged, except that exon graphs with at least FAST_EB_MIN_EDGES edges
+# Runs the D2 script named by D2_SCRIPT (default D2_cluster_EXs.R; D2_cluster_EXs-v2.R adds the
+# reclustering pass) unchanged, except that exon graphs with at least FAST_EB_MIN_EDGES edges
 # (default 20000) are clustered by fast_eb instead of igraph's cluster_edge_betweenness.
 # fast_eb is igraph's Girvan-Newman (unweighted, directed = FALSE, as D2 calls it) with the same
 # arithmetic, so it gives the identical removed-edge order and membership, but runs its
 # shortest-path sources on OMP_NUM_THREADS threads and only recomputes the component that an
 # edge removal changed. Smaller graphs use igraph as before.
-# Needs D2_cluster_EXs.R and fast_eb on the PATH.
+# Needs the D2 script and fast_eb on the PATH.
 suppressMessages(library("igraph", quietly = TRUE, warn.conflicts = FALSE, verbose = FALSE))
 .fast_eb <- Sys.which("fast_eb")
-.d2_script <- Sys.which("D2_cluster_EXs.R")
+.d2_script <- Sys.which(Sys.getenv("D2_SCRIPT", "D2_cluster_EXs.R"))
 .min_edges <- as.numeric(Sys.getenv("FAST_EB_MIN_EDGES", "20000"))
-if (.fast_eb == "" || .d2_script == "") stop("fast_eb and D2_cluster_EXs.R must be on the PATH")
+if (.fast_eb == "" || .d2_script == "") stop("fast_eb and the D2 script must be on the PATH")
 
 cluster_edge_betweenness <- function(graph, directed = TRUE, ...) {
   if (ecount(graph) < .min_edges) {
