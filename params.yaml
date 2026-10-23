@@ -22,6 +22,7 @@ cluster_chunk_seconds: 1800
 cluster_array_size: 0
 exon_reclustering: false
 recluster_membership_cutoff: 0.15
+bonafide_same_orthogroup: true
 evodists: "./test/evodists.txt"
 long_dist: "2,0.10,0.40,0.15"
 medium_dist: "2,0.30,0.60,0.20"

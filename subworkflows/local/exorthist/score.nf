@@ -1,6 +1,7 @@
 LOCAL_MODULES='../../../modules/local/exorthist'
 
 include { COLLAPSE_OVERLAPPING_MATCHES } from "${LOCAL_MODULES}/collapse_matches.nf"
+include { FILTER_BONAFIDE_PAIRS } from "${LOCAL_MODULES}/filter_bonafide_pairs.nf"
 include { FILTER_AND_SELECT_BEST_EX_MATCHES_BY_TARGETGENE } from "${LOCAL_MODULES}/filter_matches.nf"
 include { JOIN_FILTERED_EX_MATCHES } from "${LOCAL_MODULES}/join_matches.nf"
 include { SCORE_EX_MATCHES } from "${LOCAL_MODULES}/score_matches.nf"
@@ -15,6 +16,8 @@ workflow SCORE {
     long_dist
     medium_dist
     short_dist
+    clusterfile
+    bonafide_same_orthogroup
     nofile
 
     main:
@@ -33,6 +36,11 @@ workflow SCORE {
     // Sic: https://nextflow-io.github.io/patterns/optional-input/
     if ( bonafide_pairs ) {
         bonafide_pairs_ch = Channel.fromPath(bonafide_pairs, checkIfExists: true).collect()
+        if ( bonafide_same_orthogroup ) {
+            // keep only liftover pairs whose two genes are in the cluster file and share a gene orthogroup
+            FILTER_BONAFIDE_PAIRS(bonafide_pairs_ch, Channel.fromPath(clusterfile, checkIfExists: true).collect())
+            bonafide_pairs_ch = FILTER_BONAFIDE_PAIRS.out.bonafide_pairs
+        }
         COLLAPSE_OVERLAPPING_MATCHES(filtered_all_scores, bonafide_pairs_ch)
     } else {
         COLLAPSE_OVERLAPPING_MATCHES(filtered_all_scores, Channel.fromPath(nofile).collect())

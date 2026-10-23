@@ -156,6 +156,11 @@
           "default": 0.15,
           "minimum": 0
         },
+        "bonafide_same_orthogroup": {
+          "type": "boolean",
+          "description": "With exon_reclustering: keep bona-fide (liftover) exon pairs only if both genes are in the cluster file and in the same gene orthogroup, before C3",
+          "default": true
+        },
         "cluster_array_size": {
           "type": "integer",
           "description": "Submit the clustering chunk tasks as job arrays of this many tasks (grid executors such as slurm only; 0: no arrays)",

@@ -48,6 +48,8 @@ workflow MAIN {
         params.long_dist,
         params.medium_dist,
         params.short_dist,
+        params.cluster,
+        params.exon_reclustering && params.bonafide_same_orthogroup,
         nofile
     )
 
