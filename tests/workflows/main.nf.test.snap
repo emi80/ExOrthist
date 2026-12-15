@@ -1,4 +1,21 @@
 {
+    "Should cluster every exon graph with fast_eb": {
+        "content": [
+            {
+                "0": [
+                    "EX_clusters.tab:md5,02479360ed2b8d659612fc60477ad355"
+                ],
+                "exon_cluster_for_reclustering": [
+                    "EX_clusters.tab:md5,02479360ed2b8d659612fc60477ad355"
+                ]
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "24.10.3"
+        },
+        "timestamp": "2026-12-15T17:56:38.620613583"
+    },
     "Should run without failures": {
         "content": [
             {
@@ -15,5 +32,22 @@
             "nextflow": "24.10.0"
         },
         "timestamp": "2024-11-02T16:22:03.038334081"
+    },
+    "Should run the original per-part steps": {
+        "content": [
+            {
+                "0": [
+                    "EX_clusters.tab:md5,02479360ed2b8d659612fc60477ad355"
+                ],
+                "exon_cluster_for_reclustering": [
+                    "EX_clusters.tab:md5,02479360ed2b8d659612fc60477ad355"
+                ]
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "24.10.3"
+        },
+        "timestamp": "2026-12-15T18:05:30.1988747"
     }
 }

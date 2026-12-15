@@ -8,6 +8,49 @@ nextflow_workflow {
 
         when {
             params {
+                // each test its own output folder: SCORE_EX_MATCHES uses storeDir there and would reuse another test's files
+                output = "$outputDir"
+            }
+            workflow {
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert snapshot(workflow.out).match()
+        }
+
+    }
+
+    // The test graphs are below the default size threshold, so the default test clusters everything with igraph:
+    // send every graph to fast_eb instead (same result expected)
+    test("Should cluster every exon graph with fast_eb") {
+
+        when {
+            params {
+                output = "$outputDir"
+                cluster_fast_min_edges = 0
+            }
+            workflow {
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert snapshot(workflow.out).match()
+        }
+
+    }
+
+    // The original one-task-per-part steps: Perl B1 and B3 per part, D2 per part without fast_eb (same result expected)
+    test("Should run the original per-part steps") {
+
+        when {
+            params {
+                output = "$outputDir"
+                parse_batch_size = 0
+                realign_batch_size = 0
+                cluster_fast = false
             }
             workflow {
             }
