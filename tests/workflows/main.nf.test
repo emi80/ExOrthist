@@ -63,4 +63,30 @@ nextflow_workflow {
 
     }
 
+    // The Irimia lab's method set with exon reclustering and the liftover filter: different clusters, and
+    // two more published files (the reclustered orthogroups and the liftover pairs the filter removed).
+    // test/bonafide_pairs.tab: 205 liftover pairs of the test genes, 5 of them across gene orthogroups
+    test("Should run the exon reclustering method") {
+
+        when {
+            params {
+                output = "$outputDir"
+                exon_reclustering = true
+                bonafide_pairs = "$projectDir/test/bonafide_pairs.tab"
+            }
+            workflow {
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert snapshot(
+                workflow.out,
+                path("$outputDir/EX_reclustered.tab"),
+                path("$outputDir/removed_bonafide_cross_orthogroup.tab")
+            ).match()
+        }
+
+    }
+
 }
