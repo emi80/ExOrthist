@@ -200,7 +200,6 @@ for (my_gene_OG in all_gene_OG) {
   ########################################################
   
   
-  #my_final_clusters = read.delim("/users/mirimia/fmantica/projects/mixed_files/test_exorthist_new_D2/GF_001351.020-preclustering", header=FALSE, col.names=c("ExonID", "ClusterID", "Out_degree", "In_degree", "SPECIES_exons_in_cluster", "TOT_exons_in_cluster", "N_reciprocals", "membership_score"))
   
   #Select all exon orthogroups from the first output
   all_exon_OGs = unique(as.vector(my_final_clusters$ClusterID))
