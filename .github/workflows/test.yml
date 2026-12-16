@@ -26,5 +26,10 @@ jobs:
           wget -qO- https://get.nf-test.com | bash -s 0.9.2
           sudo mv nf-test /usr/local/bin/
 
+      # Images not yet on Docker Hub are built here (same job, so Docker finds them locally);
+      # published ones are pulled as usual
+      - name: Build the images not yet published
+        run: docker/build-images.sh
+
       - name: Run Tests
         run: nf-test test --ci

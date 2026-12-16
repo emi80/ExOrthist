@@ -70,6 +70,9 @@ The build keeps the arithmetic the same:
 docker build -t biocorecrg/exorthist_rscript_fasteb:2.0.1 .
 ```
 
+To build the images that `nextflow.config` uses and that are not yet on Docker Hub (this one
+included, until it is published): `docker/build-images.sh`. It is what the tests on GitHub run.
+
 The build downloads the R igraph 2.1.1 source from CRAN and checks its sha256. It needs `bison` and
 `flex` for igraph's CMake build; `fast_eb` doesn't use the parsers they generate. The R package
 leaves out a few files igraph's CMake expects (the version file and the doc, tests and examples

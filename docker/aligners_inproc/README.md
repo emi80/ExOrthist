@@ -145,6 +145,9 @@ that the tests on 7.429 never met.
 docker build -t biocorecrg/exorthist_aligners_inproc:2.0.0 .
 ```
 
+To build the images that `nextflow.config` uses and that are not yet on Docker Hub (this one
+included, until it is published): `docker/build-images.sh`. It is what the tests on GitHub run.
+
 The build downloads the MAFFT 7.429 source and checks its sha256. The libraries are installed in
 `/usr/local/lib/mafft-inproc` (`MAFFT_INPROC_DIR`). The `mafft` command and the other tools of the
 base image are untouched.

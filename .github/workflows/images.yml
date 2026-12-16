@@ -1,0 +1,41 @@
+name: Container images
+
+# Builds the ExOrthist images not yet on Docker Hub (docker/build-images.sh) and pushes them, only
+# from biocorecrg/ExOrthist: on a release tag (v*), or on a manual run with "push" ticked. Published
+# tags are never rebuilt or overwritten. Needs the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets.
+# A manual run without "push" only checks that the images build.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 'Push the images to Docker Hub (only from biocorecrg/ExOrthist)'
+        type: boolean
+        default: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    env:
+      PUSH: ${{ github.repository == 'biocorecrg/ExOrthist' && (inputs.push == true || startsWith(github.ref, 'refs/tags/v')) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the images not yet published
+        id: build
+        run: docker/build-images.sh
+
+      - name: Log in to Docker Hub
+        if: env.PUSH == 'true' && steps.build.outputs.built != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push
+        if: env.PUSH == 'true' && steps.build.outputs.built != ''
+        run: for image in ${{ steps.build.outputs.built }}; do docker push "$image"; done
